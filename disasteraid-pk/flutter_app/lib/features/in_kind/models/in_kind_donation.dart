@@ -100,6 +100,8 @@ class InKindRequest {
   final String? beneficiaryEmail;
   final String? beneficiaryPhone;
   final String? beneficiaryLocation;
+  final String? beneficiarySharedPhone; // what beneficiary chose to share
+  final String? beneficiarySharedEmail;
   final String? message;
   final String status; // pending | approved | rejected
   final DateTime createdAt;
@@ -112,6 +114,8 @@ class InKindRequest {
     this.beneficiaryEmail,
     this.beneficiaryPhone,
     this.beneficiaryLocation,
+    this.beneficiarySharedPhone,
+    this.beneficiarySharedEmail,
     this.message,
     required this.status,
     required this.createdAt,
@@ -125,6 +129,8 @@ class InKindRequest {
         beneficiaryEmail: _nullStr(j['beneficiary_email']),
         beneficiaryPhone: _nullStr(j['beneficiary_phone']),
         beneficiaryLocation: _nullStr(j['beneficiary_location']),
+        beneficiarySharedPhone: _nullStr(j['beneficiary_shared_phone']),
+        beneficiarySharedEmail: _nullStr(j['beneficiary_shared_email']),
         message: _nullStr(j['message']),
         status: j['status']?.toString() ?? 'pending',
         createdAt: DateTime.tryParse(j['created_at']?.toString() ?? '') ??

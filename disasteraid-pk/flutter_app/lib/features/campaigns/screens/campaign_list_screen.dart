@@ -188,10 +188,13 @@ class _CampaignListScreenState extends State<CampaignListScreen> {
                   ? IconButton(
                       tooltip: 'Toggle filters',
                       icon: Icon(
-                        _showFilters ? Icons.filter_list_off : Icons.filter_list,
+                        _showFilters
+                            ? Icons.filter_list_off
+                            : Icons.filter_list,
                         color: _showFilters ? cs.primary : null,
                       ),
-                      onPressed: () => setState(() => _showFilters = !_showFilters),
+                      onPressed: () =>
+                          setState(() => _showFilters = !_showFilters),
                     )
                   : IconButton(
                       tooltip: 'Clear search',
@@ -206,7 +209,9 @@ class _CampaignListScreenState extends State<CampaignListScreen> {
         // Collapsible extra filters
         AnimatedCrossFade(
           duration: const Duration(milliseconds: 250),
-          crossFadeState: _showFilters ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+          crossFadeState: _showFilters
+              ? CrossFadeState.showSecond
+              : CrossFadeState.showFirst,
           firstChild: const SizedBox(height: 8),
           secondChild: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -239,10 +244,12 @@ class _CampaignListScreenState extends State<CampaignListScreen> {
                   ),
                   items: const [
                     DropdownMenuItem(value: 'funded', child: Text('% funded')),
-                    DropdownMenuItem(value: 'ending', child: Text('Ending soon')),
+                    DropdownMenuItem(
+                        value: 'ending', child: Text('Ending soon')),
                     DropdownMenuItem(value: 'newest', child: Text('Newest')),
                   ],
-                  onChanged: (value) => setState(() => _sort = value ?? 'funded'),
+                  onChanged: (value) =>
+                      setState(() => _sort = value ?? 'funded'),
                 ),
                 const SizedBox(height: 10),
                 Text('Category', style: tt.labelLarge),
@@ -358,7 +365,9 @@ class CampaignCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final daysText = campaign.daysLeft == null ? 'No end date' : '${campaign.daysLeft} days left';
+    final daysText = campaign.daysLeft == null
+        ? 'No end date'
+        : '${campaign.daysLeft} days left';
     final statusColor = campaign.isOpenForDonations ? cs.primary : cs.error;
 
     return Card(
@@ -370,7 +379,8 @@ class CampaignCard extends StatelessWidget {
         onTap: onTap ??
             () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => CampaignDetailScreen(id: campaign.id)),
+                  MaterialPageRoute(
+                      builder: (_) => CampaignDetailScreen(id: campaign.id)),
                 ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,10 +393,12 @@ class CampaignCard extends StatelessWidget {
                       ? CachedNetworkImage(
                           imageUrl: campaign.imageUrl!,
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(color: cs.surfaceContainerHighest),
-                          errorWidget: (_, __, ___) => _ImageFallback(icon: Icons.image_not_supported_outlined),
+                          placeholder: (_, __) =>
+                              Container(color: cs.surfaceContainerHighest),
+                          errorWidget: (_, __, ___) => const _ImageFallback(
+                              icon: Icons.image_not_supported_outlined),
                         )
-                      : _ImageFallback(icon: Icons.campaign_outlined),
+                      : const _ImageFallback(icon: Icons.campaign_outlined),
                 ),
                 Positioned(
                   top: 8,
@@ -433,15 +445,20 @@ class CampaignCard extends StatelessWidget {
                       ),
                       _Badge(
                         label: campaign.status,
-                        foregroundColor: campaign.isOpenForDonations ? cs.onPrimaryContainer : cs.onErrorContainer,
-                        backgroundColor: campaign.isOpenForDonations ? cs.primaryContainer : cs.errorContainer,
+                        foregroundColor: campaign.isOpenForDonations
+                            ? cs.onPrimaryContainer
+                            : cs.onErrorContainer,
+                        backgroundColor: campaign.isOpenForDonations
+                            ? cs.primaryContainer
+                            : cs.errorContainer,
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Text(
                     campaign.title,
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style:
+                        tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -467,32 +484,38 @@ class CampaignCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           AppFormatters.pkrAmount(campaign.raisedAmount),
-                          style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          style: tt.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
                       Text(
                         'of ${NumberFormat.compact(locale: 'en_PK').format(campaign.targetAmount)}',
-                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        style:
+                            tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.location_on_outlined, size: 18, color: cs.onSurfaceVariant),
+                      Icon(Icons.location_on_outlined,
+                          size: 18, color: cs.onSurfaceVariant),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           campaign.location ?? 'Pakistan',
-                          style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                          style: tt.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(Icons.schedule_outlined, size: 18, color: statusColor),
+                      Icon(Icons.schedule_outlined,
+                          size: 18, color: statusColor),
                       const SizedBox(width: 4),
-                      Text(daysText, style: tt.bodySmall?.copyWith(color: statusColor)),
+                      Text(daysText,
+                          style: tt.bodySmall?.copyWith(color: statusColor)),
                     ],
                   ),
                 ],

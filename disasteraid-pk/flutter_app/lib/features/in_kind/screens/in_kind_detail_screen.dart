@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/auth_provider.dart';
 import '../models/in_kind_donation.dart';
 import '../services/in_kind_service.dart';
 
@@ -63,39 +66,179 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
   }
 
   Future<void> _sendRequest() async {
+    final user = context.read<AuthProvider>().user;
+    final userPhone = user?['phone']?.toString();
+    final userEmail = user?['email']?.toString();
+
+    // Dialog state lives here — use a StatefulBuilder
+    bool sharePhone = false;
+    bool shareEmail = false;
+    _messageCtrl.clear();
+
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Send Request'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'Add an optional message to the donor explaining why you need this item.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _messageCtrl,
-              decoration: const InputDecoration(
-                hintText: 'e.g. I have 4 children and need warm clothes...',
-                border: OutlineInputBorder(),
-                labelText: 'Message (optional)',
-              ),
-              maxLines: 3,
-              maxLength: 300,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header ──────────────────────────────────────────────
+                Text(
+                  'Request This Item',
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Your name is always visible to the donor.',
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 20),
+
+                // ── Message field ────────────────────────────────────────
+                TextField(
+                  controller: _messageCtrl,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. I have 4 children and need warm clothes…',
+                    border: OutlineInputBorder(),
+                    labelText: 'Message (optional)',
+                  ),
+                  maxLines: 3,
+                  maxLength: 300,
+                ),
+                const SizedBox(height: 20),
+
+                // ── Share contact section ────────────────────────────────
+                Text(
+                  'Share contact with donor',
+                  style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 8),
+
+                // Phone checkbox
+                InkWell(
+                  onTap: userPhone != null
+                      ? () => setDialogState(() => sharePhone = !sharePhone)
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: sharePhone,
+                          onChanged: userPhone != null
+                              ? (v) => setDialogState(
+                                    () => sharePhone = v ?? false,
+                                  )
+                              : null,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Share my phone'),
+                              Text(
+                                userPhone ?? 'No phone number on your profile',
+                                style: Theme.of(ctx)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: userPhone != null
+                                          ? Theme.of(ctx).colorScheme.primary
+                                          : Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Email checkbox
+                InkWell(
+                  onTap: userEmail != null
+                      ? () => setDialogState(() => shareEmail = !shareEmail)
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: shareEmail,
+                          onChanged: userEmail != null
+                              ? (v) => setDialogState(
+                                    () => shareEmail = v ?? false,
+                                  )
+                              : null,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Share my email'),
+                              Text(
+                                userEmail ?? 'No email on your profile',
+                                style: Theme.of(ctx)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: userEmail != null
+                                          ? Theme.of(ctx).colorScheme.primary
+                                          : Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // ── Actions ──────────────────────────────────────────────
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Send Request'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Send Request'),
-          ),
-        ],
       ),
     );
 
@@ -107,34 +250,35 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
         widget.donationId,
         message:
             _messageCtrl.text.trim().isEmpty ? null : _messageCtrl.text.trim(),
+        sharePhone: sharePhone,
+        shareEmail: shareEmail,
+        beneficiaryPhone: sharePhone ? userPhone : null,
+        beneficiaryEmail: shareEmail ? userEmail : null,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Request sent! The donor will review it.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        // Reload to show updated myRequest state
-        await _load();
-        // Also signal list screen to refresh
-        if (mounted) Navigator.pop(context, true);
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Request sent! The donor will review it.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _load();
+      if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content:
-                Text(ApiClient.messageFromError(e, 'Failed to send request'))));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:
+              Text(ApiClient.messageFromError(e, 'Failed to send request'))));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
+
+  // ── build, _buildBody, _buildSkeleton — ALL UNCHANGED ────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +322,6 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              // ── Hero Image ────────────────────────────────────────────────
               if (d.imageUrl != null)
                 SizedBox(
                   height: 240,
@@ -203,41 +346,30 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
                         size: 64, color: cs.onSurfaceVariant),
                   ),
                 ),
-
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── Title + status ────────────────────────────────────
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            d.title,
-                            style: tt.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
+                          child: Text(d.title,
+                              style: tt.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold)),
                         ),
                         const SizedBox(width: 12),
                         _StatusChip(status: d.status),
                       ],
                     ),
                     const SizedBox(height: 16),
-
-                    // ── Info rows ─────────────────────────────────────────
                     _InfoRow(
-                      icon: Icons.person_outline,
-                      label: 'Donor',
-                      value: d.donorName,
-                    ),
+                        icon: Icons.person_outline,
+                        label: 'Donor',
+                        value: d.donorName),
                     const SizedBox(height: 12),
-                    _InfoRow(
-                      icon: Icons.location_on_outlined,
-                      label: 'Pickup Location',
-                      value: d.location,
-                    ),
+                    _TappableLocationRow(location: d.location),
                     if (d.expiresAt != null) ...[
                       const SizedBox(height: 12),
                       _InfoRow(
@@ -260,26 +392,18 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
                             '${d.totalRequests} beneficiar${d.totalRequests == 1 ? 'y' : 'ies'} requested this',
                       ),
                     ],
-
-                    // ── Description ───────────────────────────────────────
                     if (d.description != null && d.description!.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       const Divider(),
                       const SizedBox(height: 16),
-                      Text(
-                        'Description',
-                        style: tt.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
+                      Text('Description',
+                          style: tt.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
-                      Text(
-                        d.description!,
-                        style:
-                            tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                      ),
+                      Text(d.description!,
+                          style: tt.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant)),
                     ],
-
-                    // ── My request status ─────────────────────────────────
                     if (alreadyRequested) ...[
                       const SizedBox(height: 20),
                       const Divider(),
@@ -292,8 +416,6 @@ class _InKindDetailScreenState extends State<InKindDetailScreen> {
             ],
           ),
         ),
-
-        // ── Bottom Action Bar ──────────────────────────────────────────────
         if (!d.isClaimed && !d.isExpired)
           _BottomBar(
             alreadyRequested: alreadyRequested,
@@ -414,7 +536,7 @@ class _StatusChip extends StatelessWidget {
 }
 
 class _MyRequestBanner extends StatelessWidget {
-  final dynamic request; // _MyRequest
+  final dynamic request;
 
   const _MyRequestBanner({required this.request});
 
@@ -561,5 +683,68 @@ class _BottomBar extends StatelessWidget {
       default:
         return Colors.orange;
     }
+  }
+}
+
+class _TappableLocationRow extends StatelessWidget {
+  final String location;
+  const _TappableLocationRow({required this.location});
+
+  Future<void> _openMap() async {
+    final encoded = Uri.encodeComponent(location);
+    final uri = Uri.parse(
+      'https://www.google.com/maps/search/?api=1&query=$encoded',
+    );
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+
+    return InkWell(
+      onTap: _openMap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.location_on_outlined, size: 20, color: cs.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Pickup Location',
+                      style:
+                          tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 2),
+                  Text(
+                    location,
+                    style: tt.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: cs.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tap to open in Google Maps',
+                    style: tt.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontStyle: FontStyle.italic),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.open_in_new, size: 16, color: cs.primary),
+          ],
+        ),
+      ),
+    );
   }
 }

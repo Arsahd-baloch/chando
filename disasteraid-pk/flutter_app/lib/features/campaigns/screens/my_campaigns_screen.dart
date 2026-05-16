@@ -35,23 +35,23 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
       final list = await _service.getMyCampaigns();
       if (mounted) {
         setState(() {
-        _campaigns = list;
-        _loading = false;
-      });
+          _campaigns = list;
+          _loading = false;
+        });
       }
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
-        _error = e.message;
-        _loading = false;
-      });
+          _error = e.message;
+          _loading = false;
+        });
       }
     } catch (e) {
       if (mounted) {
         setState(() {
-        _error = 'Failed to load campaigns';
-        _loading = false;
-      });
+          _error = 'Failed to load campaigns';
+          _loading = false;
+        });
       }
     }
   }
@@ -101,7 +101,7 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
 
   Widget _buildBody(ColorScheme cs, TextTheme tt) {
     if (_loading) return _buildShimmer();
-    if (_error!= null) return ErrorState(message: _error!, onRetry: _load);
+    if (_error != null) return ErrorState(message: _error!, onRetry: _load);
     if (_campaigns.isEmpty) return _buildEmptyState();
     return _buildCampaignList(cs, tt);
   }
@@ -140,7 +140,8 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
   Widget _buildCampaignList(ColorScheme cs, TextTheme tt) {
     // Stats header
     final active = _campaigns.where((c) => c.status == 'ACTIVE').length;
-    final totalRaised = _campaigns.fold<double>(0, (sum, c) => sum + c.raisedAmount);
+    final totalRaised =
+        _campaigns.fold<double>(0, (sum, c) => sum + c.raisedAmount);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -170,17 +171,19 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          Text('All Campaigns', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text('All Campaigns',
+              style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
 
           // Campaign Cards
-         ..._campaigns.map((c) => _CampaignCard(
+          ..._campaigns.map((c) => _CampaignCard(
                 campaign: c,
                 statusColor: _statusColor(c.status, cs),
                 onTap: () async {
                   await Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => CampaignDetailScreen(id: c.id)),
+                    MaterialPageRoute(
+                        builder: (_) => CampaignDetailScreen(id: c.id)),
                   );
                   _load(); // Refresh after returning
                 },
@@ -281,13 +284,15 @@ class _CampaignCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       campaign.title,
-                      style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      style:
+                          tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
@@ -306,18 +311,20 @@ class _CampaignCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(Icons.category_outlined, size: 16, color: cs.onSurfaceVariant),
+                  Icon(Icons.category_outlined,
+                      size: 16, color: cs.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Text(
                     campaign.category,
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(width: 16),
-                  Icon(Icons.location_on_outlined, size: 16, color: cs.onSurfaceVariant),
+                  Icon(Icons.location_on_outlined,
+                      size: 16, color: cs.onSurfaceVariant),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      campaign.location?? 'Pakistan',
+                      campaign.location ?? 'Pakistan',
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

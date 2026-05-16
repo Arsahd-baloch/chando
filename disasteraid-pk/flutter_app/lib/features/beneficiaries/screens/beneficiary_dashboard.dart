@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:disasteraid_pk/features/beneficiaries/beneficiary_my_request_screen.dart';
 import 'package:disasteraid_pk/features/beneficiaries/screens/beneficiary_map_screen.dart';
 import 'package:disasteraid_pk/features/chat/screens/chat_screen.dart';
@@ -144,14 +145,18 @@ class _MyRequestsTabState extends State<MyRequestsTab> {
     try {
       final results = await Future.wait([
         _api.dio.get('/aid-requests/my'),
-        _api.dio.get('/beneficiary/stats').catchError((_) => Response(requestOptions: RequestOptions(), data: {})),
+        _api.dio.get('/beneficiary/stats').catchError(
+            (_) => Response(requestOptions: RequestOptions(), data: {})),
       ]);
 
       if (mounted) {
         setState(() {
-          final rows = results[0].data is List ? results[0].data as List : const [];
-          _myRequests = rows.map((e) => Map<String, dynamic>.from(e is Map ? e : {})).toList();
-          
+          final rows =
+              results[0].data is List ? results[0].data as List : const [];
+          _myRequests = rows
+              .map((e) => Map<String, dynamic>.from(e is Map ? e : {}))
+              .toList();
+
           final statsData = results[1].data;
           if (statsData is Map) {
             _stats = Map<String, dynamic>.from(statsData);
@@ -242,8 +247,9 @@ class _MyRequestsTabState extends State<MyRequestsTab> {
 
   Widget _buildBody(ColorScheme cs, TextTheme tt, Map<String, dynamic>? user) {
     if (_loading) return _buildShimmer();
-    if (_error != null)
+    if (_error != null) {
       return ErrorState(message: _error!, onRetry: _loadRequests);
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -282,8 +288,8 @@ class _MyRequestsTabState extends State<MyRequestsTab> {
                   const SizedBox(width: 8),
                   Text(
                     'We are here to help you',
-                    style: tt.bodyMedium
-                        ?.copyWith(color: cs.onSecondary.withValues(alpha: 0.9)),
+                    style: tt.bodyMedium?.copyWith(
+                        color: cs.onSecondary.withValues(alpha: 0.9)),
                   ),
                 ],
               ),
@@ -619,7 +625,8 @@ class _RequestCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: Colors.red.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: Colors.red.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,

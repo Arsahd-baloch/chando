@@ -22,7 +22,10 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
   bool _loading = true;
   String? _error;
   final _api = ApiClient();
-  final _currency = NumberFormat.currency(locale: 'en_PK', symbol: 'PKR ', decimalDigits: 0);
+  final _currency =
+      NumberFormat.currency(locale: 'en_PK', symbol: 'PKR ', decimalDigits: 0);
+
+  get style => null;
 
   @override
   void initState() {
@@ -52,7 +55,7 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
       }
 
       // If not approved, don't load dashboard data
-      if (_ngoProfile!['status']!= 'APPROVED') {
+      if (_ngoProfile!['status'] != 'APPROVED') {
         setState(() => _loading = false);
         return;
       }
@@ -100,7 +103,7 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
   double _parseAmount(dynamic val) {
     if (val == null) return 0;
     if (val is num) return val.toDouble();
-    return double.tryParse(val.toString())?? 0;
+    return double.tryParse(val.toString()) ?? 0;
   }
 
   @override
@@ -119,11 +122,13 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
 
   Widget _buildBody(ColorScheme cs, TextTheme tt) {
     if (_loading) return _buildShimmer();
-    if (_error!= null) return ErrorState(message: _error!, onRetry: _loadData);
+    if (_error != null) return ErrorState(message: _error!, onRetry: _loadData);
 
     // GATE: Check NGO status before showing dashboard
     if (_ngoProfile == null) {
-      return const Center(child: CircularProgressIndicator()); // FIXED: Show loader instead of blank SizedBox
+      return const Center(
+          child:
+              CircularProgressIndicator()); // FIXED: Show loader instead of blank SizedBox
     }
 
     final status = _ngoProfile!['status'];
@@ -171,7 +176,8 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                 icon: const Icon(Icons.refresh),
                 label: const Text('Check Status'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 ),
               ),
             ],
@@ -230,7 +236,8 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Overview', style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Overview',
+            style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
         _buildKpiGrid(cs, tt),
         const SizedBox(height: 24),
@@ -261,14 +268,26 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.4,
-                children: List.generate(4, (_) => Container(
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                )),
+                children: List.generate(
+                    4,
+                    (_) => Container(
+                          decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12)),
+                        )),
               ),
               const SizedBox(height: 24),
-              Container(height: 250, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12))),
+              Container(
+                  height: 250,
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12))),
               const SizedBox(height: 24),
-              Container(height: 200, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12))),
+              Container(
+                  height: 200,
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12))),
             ],
           ),
         ),
@@ -299,13 +318,13 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
         ),
         _KpiCard(
           title: 'Delivery Rate',
-          value: '${_stats['delivery_rate']?? 0}%',
+          value: '${_parseAmount(_stats['delivery_rate']).toStringAsFixed(0)}%',
           icon: Icons.local_shipping_outlined,
           color: Colors.orange,
         ),
         _KpiCard(
           title: 'Active Campaigns',
-          value: '${_stats['active_campaigns']?? 0}',
+          value: '${_stats['active_campaigns'] ?? 0}',
           icon: Icons.campaign_outlined,
           color: Colors.purple,
         ),
@@ -400,7 +419,9 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Recent Donations', style: tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                Text('Recent Donations',
+                    style:
+                        tt.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 if (_recentDonations.isNotEmpty)
                   TextButton(
                     onPressed: () {},
@@ -421,16 +442,19 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                     leading: CircleAvatar(
                       backgroundColor: cs.secondaryContainer,
                       child: Text(
-                        d['donor_name']?[0].toUpperCase()?? 'A',
+                        (d['donor_name'] != null && d['donor_name'].isNotEmpty)
+                            ? d['donor_name'][0].toUpperCase()
+                            : 'A',
                         style: TextStyle(color: cs.onSecondaryContainer),
                       ),
                     ),
                     title: Text(
-                      d['donor_name']?? 'Anonymous',
-                      style: tt.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                      d['donor_name'] ?? 'Anonymous',
+                      style:
+                          tt.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
                     ),
                     subtitle: Text(
-                      d['campaign_title']?? 'General Donation',
+                      d['campaign_title'] ?? 'General Donation',
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                     trailing: Column(
@@ -446,8 +470,12 @@ class _NGODashboardScreenState extends State<NGODashboardScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          DateFormat('dd MMM').format(DateTime.parse(d['created_at'])),
-                          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                          d['created_at'] != null
+                              ? DateFormat('dd MMM')
+                                  .format(DateTime.parse(d['created_at']))
+                              : '',
+                          style: tt.labelSmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
                     ),
@@ -492,7 +520,8 @@ class _KpiCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Icon(icon, color: color, size: 28),
-              Icon(Icons.arrow_outward, color: color.withOpacity(0.5), size: 16),
+              Icon(Icons.arrow_outward,
+                  color: color.withOpacity(0.5), size: 16),
             ],
           ),
           const SizedBox(height: 12),

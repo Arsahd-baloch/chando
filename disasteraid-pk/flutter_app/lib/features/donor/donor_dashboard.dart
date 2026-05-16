@@ -13,6 +13,7 @@ import '../../shared/widgets/error_state.dart';
 import '../settings/settings_screen.dart';
 import '../campaigns/screens/campaign_list_screen.dart';
 import '../campaigns/services/campaign_service.dart';
+import 'edit_profile_screen.dart';
 
 class DonorDashboard extends StatefulWidget {
   const DonorDashboard({super.key});
@@ -107,7 +108,11 @@ class _DonorHomeTabState extends State<DonorHomeTab> {
 
       int pending = 0;
       for (final d in donations) {
-        pending += (d['pending_requests'] as num? ?? 0).toInt();
+        // FIXED: backend returns "0.00000000" as a string — safe parse instead of hard cast
+        final raw = d['pending_requests'];
+        if (raw != null) {
+          pending += (num.tryParse(raw.toString()) ?? 0).toInt();
+        }
       }
 
       if (mounted) {
@@ -698,11 +703,11 @@ class ProfileTab extends StatelessWidget {
                   leading: const Icon(Icons.edit_outlined),
                   title: const Text('Edit Profile'),
                   trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Coming soon')),
-                    );
-                  },
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const EditProfileScreen()),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -728,4 +733,3 @@ class ProfileTab extends StatelessWidget {
     );
   }
 }
-

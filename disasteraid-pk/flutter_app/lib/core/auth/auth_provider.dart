@@ -80,11 +80,9 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> login(String emailOrPhone, String password) async {
     try {
-      final res = await _api.dio.post('/auth/login', data: {
-        'email': emailOrPhone, 
-        'password': password
-      });
-      
+      final res = await _api.dio.post('/auth/login',
+          data: {'email': emailOrPhone, 'password': password});
+
       final data = res.data; // Already unwrapped
       if (data is Map) {
         _token = data['token']?.toString();
@@ -97,6 +95,12 @@ class AuthProvider extends ChangeNotifier {
     } on DioException catch (e) {
       throw ApiClient.messageFromError(e, 'Invalid credentials');
     }
+  }
+
+  void updateUser(Map<String, dynamic> updated) {
+    _user = updated;
+    _api.setCurrentUser(updated);
+    notifyListeners();
   }
 
   Future<void> logout() async {

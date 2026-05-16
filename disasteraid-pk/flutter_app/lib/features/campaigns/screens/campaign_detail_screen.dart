@@ -10,6 +10,7 @@ import '../services/campaign_service.dart';
 import '../models/campaign.dart';
 import '../../../shared/widgets/report_dialog.dart';
 import '../../../core/permsisions/permission.dart';
+
 class CampaignDetailScreen extends StatefulWidget {
   final int id;
   const CampaignDetailScreen({super.key, required this.id});
@@ -71,7 +72,8 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(Icons.credit_card, color: Theme.of(context).colorScheme.primary),
+              leading: Icon(Icons.credit_card,
+                  color: Theme.of(context).colorScheme.primary),
               title: const Text('Donate via Card / JazzCash'),
               subtitle: const Text('Instant payment - Coming Soon'),
               onTap: () {
@@ -80,10 +82,12 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
               },
             ),
             ListTile(
-              leading: Icon(Icons.account_balance, color: Theme.of(context).colorScheme.primary),
+              leading: Icon(Icons.account_balance,
+                  color: Theme.of(context).colorScheme.primary),
               title: const Text('Bank Transfer'),
               subtitle: const Text('Transfer + Upload Slip - Available Now'),
-              trailing: const Chip(label: Text('ACTIVE'), visualDensity: VisualDensity.compact),
+              trailing: const Chip(
+                  label: Text('ACTIVE'), visualDensity: VisualDensity.compact),
               onTap: () {
                 Navigator.pop(ctx);
                 _showManualDonateDialog(); // CHANGED
@@ -110,196 +114,228 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
       ),
     );
   }
-Future<void> _showManualDonateDialog() async {
-  final amountController = TextEditingController();
-  final noteController = TextEditingController();
-  XFile? proofFile;
-  bool loading = false;
-  String? amountError;
-  String? proofError;
 
-  // Check if platform bank details exist
-  if (campaign!.platformBankName == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Platform bank details not configured')),
-    );
-    return;
-  }
+  Future<void> _showManualDonateDialog() async {
+    final amountController = TextEditingController();
+    final noteController = TextEditingController();
+    XFile? proofFile;
+    bool loading = false;
+    String? amountError;
+    String? proofError;
 
-  showDialog(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: const Text('Donate to Campaign'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Transfer to DisasterAid PK account:', 
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildBankRow('Bank', campaign!.platformBankName),
-                    _buildBankRow('Title', campaign!.platformAccountTitle),
-                    _buildBankRow('Account', campaign!.platformAccountNumber),
-                    _buildBankRow('IBAN', campaign!.platformIban),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text('After transfer, upload screenshot below', 
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 16),
-              const Divider(),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: amountController,
-                decoration: InputDecoration(
-                  labelText: 'Amount You Transferred *',
-                  prefixText: 'PKR ',
-                  border: const OutlineInputBorder(),
-                  helperText: 'Enter exact amount sent',
-                  errorText: amountError,
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (value) {
-                  final amount = AppFormatters.pkrInt(value);
-                  setState(() => amountError = amount == 0 || amount >= 100 ? null : 'Minimum PKR 100');
-                },
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () async {
-                  final source = await showModalBottomSheet<ImageSource>(
-                    context: ctx,
-                    showDragHandle: true,
-                    builder: (sheetContext) => SafeArea(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.photo_camera_outlined),
-                            title: const Text('Camera'),
-                            onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.photo_library_outlined),
-                            title: const Text('Gallery'),
-                            onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                  if (source != null) {
-                    await requestPermissions();
-                    final result = await ImagePicker().pickImage(
-                      source: source,
-                      imageQuality: 75,
-                      maxWidth: 1920,
-                    );
-                    if (result != null) {
-                      setState(() {
-                        proofFile = result;
-                        proofError = null;
-                      });
-                    }
-                  }
-                },
-                icon: Icon(proofFile == null? Icons.upload_file : Icons.check_circle,
-                  color: proofFile == null? null : Theme.of(context).colorScheme.primary),
-                label: Text(proofFile == null? 'Upload Transfer Screenshot *' : 'Screenshot Selected'),
-              ),
-              if (proofError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(proofError!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
-                ),
-              if (proofFile!= null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'File: ${proofFile!.name}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+    // Check if platform bank details exist
+    if (campaign!.platformBankName == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Platform bank details not configured')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Donate to Campaign'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Transfer to DisasterAid PK account:',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleSmall
+                        ?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildBankRow('Bank', campaign!.platformBankName),
+                      _buildBankRow('Title', campaign!.platformAccountTitle),
+                      _buildBankRow('Account', campaign!.platformAccountNumber),
+                      _buildBankRow('IBAN', campaign!.platformIban),
+                    ],
                   ),
                 ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Reference note (optional)',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 8),
+                Text('After transfer, upload screenshot below',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: amountController,
+                  decoration: InputDecoration(
+                    labelText: 'Amount You Transferred *',
+                    prefixText: 'PKR ',
+                    border: const OutlineInputBorder(),
+                    helperText: 'Enter exact amount sent',
+                    errorText: amountError,
+                  ),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (value) {
+                    final amount = AppFormatters.pkrInt(value);
+                    setState(() => amountError = amount == 0 || amount >= 100
+                        ? null
+                        : 'Minimum PKR 100');
+                  },
                 ),
-                maxLines: 2,
-                maxLength: 200,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: loading
-              ? null
-              : () async {
-                  final amount = AppFormatters.pkrInt(amountController.text);
-                  if (amount < 100) {
-                    setState(() => amountError = 'Minimum PKR 100');
-                    return;
-                  }
-                  if (proofFile == null) {
-                    setState(() => proofError = 'Upload proof required');
-                    return;
-                  }
-                  setState(() => loading = true);
-                  try {
-                    final formData = FormData.fromMap({
-                      'campaign_id': campaign!.id,
-                      'amount': amount.toString(),
-                      'donor_note': noteController.text.trim(),
-                      'proof': await MultipartFile.fromFile(proofFile!.path),
-                    });
-                    await ApiClient().dio.post('/donations/manual', data: formData);
-                    if (context.mounted) {
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Donation submitted for verification'),
-                          backgroundColor: Theme.of(context).colorScheme.primary,
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48)),
+                  onPressed: () async {
+                    final source = await showModalBottomSheet<ImageSource>(
+                      context: ctx,
+                      showDragHandle: true,
+                      builder: (sheetContext) => SafeArea(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.photo_camera_outlined),
+                              title: const Text('Camera'),
+                              onTap: () => Navigator.pop(
+                                  sheetContext, ImageSource.camera),
+                            ),
+                            ListTile(
+                              leading: const Icon(Icons.photo_library_outlined),
+                              title: const Text('Gallery'),
+                              onTap: () => Navigator.pop(
+                                  sheetContext, ImageSource.gallery),
+                            ),
+                          ],
                         ),
+                      ),
+                    );
+                    if (source != null) {
+                      await requestPermissions();
+                      final result = await ImagePicker().pickImage(
+                        source: source,
+                        imageQuality: 75,
+                        maxWidth: 1920,
                       );
-                      _load();
+                      if (result != null) {
+                        setState(() {
+                          proofFile = result;
+                          proofError = null;
+                        });
+                      }
                     }
-                  } on DioException catch (e) {
-                    if (context.mounted) {
-                      final msg = ApiClient.messageFromError(e, 'Failed to submit donation');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(msg)),
-                      );
-                    }
-                  }
-                  if (ctx.mounted) setState(() => loading = false);
-                },
-            child: loading
-              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Submit Donation'),
+                  },
+                  icon: Icon(
+                      proofFile == null
+                          ? Icons.upload_file
+                          : Icons.check_circle,
+                      color: proofFile == null
+                          ? null
+                          : Theme.of(context).colorScheme.primary),
+                  label: Text(proofFile == null
+                      ? 'Upload Transfer Screenshot *'
+                      : 'Screenshot Selected'),
+                ),
+                if (proofError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(proofError!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.error)),
+                  ),
+                if (proofFile != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'File: ${proofFile!.name}',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.primary),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Reference note (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 2,
+                  maxLength: 200,
+                ),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      final amount =
+                          AppFormatters.pkrInt(amountController.text);
+                      if (amount < 100) {
+                        setState(() => amountError = 'Minimum PKR 100');
+                        return;
+                      }
+                      if (proofFile == null) {
+                        setState(() => proofError = 'Upload proof required');
+                        return;
+                      }
+                      setState(() => loading = true);
+                      try {
+                        final formData = FormData.fromMap({
+                          'campaign_id': campaign!.id,
+                          'amount': amount.toString(),
+                          'donor_note': noteController.text.trim(),
+                          'proof':
+                              await MultipartFile.fromFile(proofFile!.path),
+                        });
+                        await ApiClient()
+                            .dio
+                            .post('/donations/manual', data: formData);
+                        if (context.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content:
+                                  Text('Donation submitted for verification'),
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
+                            ),
+                          );
+                          _load();
+                        }
+                      } on DioException catch (e) {
+                        if (context.mounted) {
+                          final msg = ApiClient.messageFromError(
+                              e, 'Failed to submit donation');
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(msg)),
+                          );
+                        }
+                      }
+                      if (ctx.mounted) setState(() => loading = false);
+                    },
+              child: loading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Submit Donation'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildBankRow(String label, String? value) {
     return Padding(
@@ -307,8 +343,13 @@ Future<void> _showManualDonateDialog() async {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 70, child: Text('$label:', style: const TextStyle(fontWeight: FontWeight.w600))),
-          Expanded(child: Text(value?? 'Not available', style: const TextStyle(fontFamily: 'monospace'))),
+          SizedBox(
+              width: 70,
+              child: Text('$label:',
+                  style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(
+              child: Text(value ?? 'Not available',
+                  style: const TextStyle(fontFamily: 'monospace'))),
         ],
       ),
     );
@@ -331,20 +372,21 @@ Future<void> _showManualDonateDialog() async {
   Widget build(BuildContext context) {
     return Scaffold(
       body: _buildBody(),
-      floatingActionButton: !loading && campaign != null && campaign!.isOpenForDonations
-        ? FloatingActionButton.extended(
-              onPressed: _showDonateDialog,
-              icon: const Icon(Icons.favorite),
-              label: const Text('Donate Now'),
-            )
-          : null,
+      floatingActionButton:
+          !loading && campaign != null && campaign!.isOpenForDonations
+              ? FloatingActionButton.extended(
+                  onPressed: _showDonateDialog,
+                  icon: const Icon(Icons.favorite),
+                  label: const Text('Donate Now'),
+                )
+              : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 
   Widget _buildBody() {
     if (loading) return _buildShimmer();
-    if (error!= null) return _buildError();
+    if (error != null) return _buildError();
     if (campaign == null) return _buildNotFound();
     return _buildContent();
   }
@@ -392,8 +434,8 @@ Future<void> _showManualDonateDialog() async {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 64,
-                      color: Theme.of(context).colorScheme.error),
+                  Icon(Icons.error_outline,
+                      size: 64, color: Theme.of(context).colorScheme.error),
                   const SizedBox(height: 16),
                   Text('Error', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
@@ -440,7 +482,8 @@ Future<void> _showManualDonateDialog() async {
               icon: const Icon(Icons.share_outlined),
               tooltip: 'Share campaign',
               onPressed: () {
-                final text = '${c.title}\n${AppFormatters.pkrAmount(c.raisedAmount)} raised of ${AppFormatters.pkrAmount(c.targetAmount)}';
+                final text =
+                    '${c.title}\n${AppFormatters.pkrAmount(c.raisedAmount)} raised of ${AppFormatters.pkrAmount(c.targetAmount)}';
                 Clipboard.setData(ClipboardData(text: text));
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -463,18 +506,20 @@ Future<void> _showManualDonateDialog() async {
             ),
           ],
           flexibleSpace: FlexibleSpaceBar(
-            background: c.imageUrl!= null
-              ? CachedNetworkImage(
+            background: c.imageUrl != null
+                ? CachedNetworkImage(
                     imageUrl: c.imageUrl!,
                     fit: BoxFit.cover,
                     errorWidget: (_, __, ___) => Container(
                       color: cs.surfaceContainerHighest,
-                      child: Icon(Icons.campaign, size: 80, color: cs.onSurfaceVariant),
+                      child: Icon(Icons.campaign,
+                          size: 80, color: cs.onSurfaceVariant),
                     ),
                   )
                 : Container(
                     color: cs.surfaceContainerHighest,
-                    child: Icon(Icons.campaign, size: 80, color: cs.onSurfaceVariant),
+                    child: Icon(Icons.campaign,
+                        size: 80, color: cs.onSurfaceVariant),
                   ),
           ),
         ),
@@ -495,7 +540,8 @@ Future<void> _showManualDonateDialog() async {
                       backgroundColor: cs.primaryContainer,
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: _statusColor(c.status).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
@@ -521,7 +567,8 @@ Future<void> _showManualDonateDialog() async {
                 // Title
                 Text(
                   c.title,
-                  style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                  style:
+                      tt.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
 
@@ -535,15 +582,16 @@ Future<void> _showManualDonateDialog() async {
                       children: [
                         Icon(Icons.verified, size: 16, color: cs.primary),
                         const SizedBox(width: 4),
-                        Text(c.orgName?? 'Verified NGO', style: tt.bodyMedium),
+                        Text(c.orgName ?? 'Verified NGO', style: tt.bodyMedium),
                       ],
                     ),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.location_on_outlined, size: 16, color: cs.onSurfaceVariant),
+                        Icon(Icons.location_on_outlined,
+                            size: 16, color: cs.onSurfaceVariant),
                         const SizedBox(width: 4),
-                        Text(c.location?? 'Pakistan', style: tt.bodyMedium),
+                        Text(c.location ?? 'Pakistan', style: tt.bodyMedium),
                       ],
                     ),
                   ],
@@ -563,30 +611,41 @@ Future<void> _showManualDonateDialog() async {
                         builder: (context, constraints) {
                           final stacked = constraints.maxWidth < 330;
                           return Flex(
-                            direction: stacked ? Axis.vertical : Axis.horizontal,
+                            direction:
+                                stacked ? Axis.vertical : Axis.horizontal,
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+                            crossAxisAlignment: stacked
+                                ? CrossAxisAlignment.stretch
+                                : CrossAxisAlignment.start,
                             children: [
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Raised', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                                  Text('Raised',
+                                      style: tt.labelMedium?.copyWith(
+                                          color: cs.onSurfaceVariant)),
                                   const SizedBox(height: 4),
                                   Text(
                                     AppFormatters.pkrAmount(c.raisedAmount),
-                                    style: tt.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                    style: tt.titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
                               if (stacked) const SizedBox(height: 12),
                               Column(
-                                crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                                crossAxisAlignment: stacked
+                                    ? CrossAxisAlignment.start
+                                    : CrossAxisAlignment.end,
                                 children: [
-                                  Text('Goal', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                                  Text('Goal',
+                                      style: tt.labelMedium?.copyWith(
+                                          color: cs.onSurfaceVariant)),
                                   const SizedBox(height: 4),
                                   Text(
                                     AppFormatters.pkrAmount(c.targetAmount),
-                                    style: tt.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                                    style: tt.titleLarge
+                                        ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
@@ -605,8 +664,9 @@ Future<void> _showManualDonateDialog() async {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '${c.percentRaised}% funded • ${c.daysLeft?? '∞'} days left',
-                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        '${c.percentRaised}% funded • ${c.daysLeft ?? '∞'} days left',
+                        style:
+                            tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -624,7 +684,8 @@ Future<void> _showManualDonateDialog() async {
                       c.status == 'COMPLETED' || c.daysLeft == 0
                           ? 'Campaign ended'
                           : 'Donations are paused',
-                      style: tt.bodyMedium?.copyWith(color: cs.onErrorContainer),
+                      style:
+                          tt.bodyMedium?.copyWith(color: cs.onErrorContainer),
                     ),
                   ),
                 ],
@@ -640,7 +701,11 @@ Future<void> _showManualDonateDialog() async {
                   c.description,
                   style: tt.bodyLarge?.copyWith(height: 1.6),
                 ),
-                SizedBox(height: 100 + MediaQuery.of(context).padding.bottom), // Space for FAB + home indicator
+                SizedBox(
+                    height: 100 +
+                        MediaQuery.of(context)
+                            .padding
+                            .bottom), // Space for FAB + home indicator
               ],
             ),
           ),
@@ -648,14 +713,14 @@ Future<void> _showManualDonateDialog() async {
       ],
     );
   }
-
 }
 
 class DonateSheet extends StatefulWidget {
   final Campaign campaign;
   final VoidCallback onSuccess;
 
-  const DonateSheet({super.key, required this.campaign, required this.onSuccess});
+  const DonateSheet(
+      {super.key, required this.campaign, required this.onSuccess});
 
   @override
   State<DonateSheet> createState() => _DonateSheetState();
@@ -695,8 +760,10 @@ class _DonateSheetState extends State<DonateSheet> {
   void _updateCanSubmit() {
     final amount = AppFormatters.pkrInt(_amountController.text);
     final email = _emailController.text.trim();
-    final emailOk = email.isEmpty || RegExp(r'^[\w\-.]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(email);
-    final next = amount >= 100 && _nameController.text.trim().isNotEmpty && emailOk;
+    final emailOk = email.isEmpty ||
+        RegExp(r'^[\w\-.]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(email);
+    final next =
+        amount >= 100 && _nameController.text.trim().isNotEmpty && emailOk;
     if (mounted && next != _canSubmit) setState(() => _canSubmit = next);
   }
 
@@ -709,14 +776,18 @@ class _DonateSheetState extends State<DonateSheet> {
         'campaign_id': widget.campaign.id,
         'amount': AppFormatters.pkrInt(_amountController.text),
         'donor_name': _nameController.text.trim(),
-        'donor_email': _emailController.text.trim().isEmpty? null : _emailController.text.trim(),
+        'donor_email': _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
         'payment_method': _paymentMethod,
         'is_anonymous': false,
       });
 
       if (mounted && context.mounted) {
         final txnRef = res.data?['transaction_ref']?.toString();
-        final refDisplay = txnRef != null && txnRef.length >= 8 ? txnRef.substring(0, 8) : (txnRef ?? 'OK');
+        final refDisplay = txnRef != null && txnRef.length >= 8
+            ? txnRef.substring(0, 8)
+            : (txnRef ?? 'OK');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Donation successful! Ref: $refDisplay...'),
@@ -728,7 +799,8 @@ class _DonateSheetState extends State<DonateSheet> {
     } on DioException catch (e) {
       final msg = ApiClient.messageFromError(e, 'Donation failed');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(msg)));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -737,7 +809,6 @@ class _DonateSheetState extends State<DonateSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
     return Padding(
@@ -764,12 +835,13 @@ class _DonateSheetState extends State<DonateSheet> {
             Wrap(
               spacing: 8,
               children: _quickAmounts
-                .map((amt) => ChoiceChip(
+                  .map((amt) => ChoiceChip(
                         label: Text('PKR $amt'),
                         selected: _amountController.text == amt.toString(),
-                        onSelected: (_) => setState(() => _amountController.text = amt.toString()),
+                        onSelected: (_) => setState(
+                            () => _amountController.text = amt.toString()),
                       ))
-                .toList(),
+                  .toList(),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -795,7 +867,7 @@ class _DonateSheetState extends State<DonateSheet> {
                 labelText: 'Your Name',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => v!.trim().isEmpty? 'Required' : null,
+              validator: (v) => v!.trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -808,7 +880,8 @@ class _DonateSheetState extends State<DonateSheet> {
               validator: (v) {
                 final value = v?.trim() ?? '';
                 if (value.isEmpty) return null;
-                if (!RegExp(r'^[\w\-.]+@([\w-]+\.)+[\w-]{2,}$').hasMatch(value)) {
+                if (!RegExp(r'^[\w\-.]+@([\w-]+\.)+[\w-]{2,}$')
+                    .hasMatch(value)) {
                   return 'Invalid email';
                 }
                 return null;
@@ -822,8 +895,8 @@ class _DonateSheetState extends State<DonateSheet> {
                 border: OutlineInputBorder(),
               ),
               items: ['MOCK', 'JAZZCASH', 'EASYPAISA', 'STRIPE']
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
+                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                  .toList(),
               onChanged: (v) => setState(() => _paymentMethod = v!),
             ),
             const SizedBox(height: 24),
@@ -833,15 +906,18 @@ class _DonateSheetState extends State<DonateSheet> {
                 onPressed: _loading || !_canSubmit ? null : _donate,
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.all(16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 child: _loading
-                  ? const SizedBox(
+                    ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Confirm Donation', style: TextStyle(fontSize: 16)),
+                    : const Text('Confirm Donation',
+                        style: TextStyle(fontSize: 16)),
               ),
             ),
             const SizedBox(height: 16),

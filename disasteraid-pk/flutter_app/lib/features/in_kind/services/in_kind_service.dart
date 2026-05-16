@@ -37,11 +37,27 @@ class InKindService {
   }
 
   /// Send a request for a donation (beneficiary)
-  Future<void> requestDonation(int donationId, {String? message}) async {
+  /// Optionally shares phone/email with the donor.
+  Future<void> requestDonation(
+    int donationId, {
+    String? message,
+    bool sharePhone = false,
+    bool shareEmail = false,
+    String? beneficiaryPhone,
+    String? beneficiaryEmail,
+  }) async {
     try {
       await _api.dio.post(
         '/in-kind/$donationId/request',
-        data: {'message': message ?? ''},
+        data: {
+          'message': message ?? '',
+          'share_phone': sharePhone,
+          'share_email': shareEmail,
+          if (sharePhone && beneficiaryPhone != null)
+            'shared_phone': beneficiaryPhone,
+          if (shareEmail && beneficiaryEmail != null)
+            'shared_email': beneficiaryEmail,
+        },
       );
     } on DioException catch (e) {
       throw e.error is ApiException
@@ -85,15 +101,24 @@ class InKindService {
   }
 
   /// Approve a request (donor)
-  /// Flutter uploads image to Cloudinary first, gets back imageUrl,
-  /// then calls createDonation with that URL — no multipart to our backend.
+  /// Optionally shares donor's own phone/email with the beneficiary.
   Future<void> approveRequest({
     required int donationId,
     required int requestId,
+    bool shareEmail = true,
+    bool sharePhone = true,
+    String? donorEmail,
+    String? donorPhone,
   }) async {
     try {
       await _api.dio.post(
         '/in-kind/my/$donationId/requests/$requestId/approve',
+        data: {
+          'share_email': shareEmail,
+          'share_phone': sharePhone,
+          if (shareEmail && donorEmail != null) 'donor_email': donorEmail,
+          if (sharePhone && donorPhone != null) 'donor_phone': donorPhone,
+        },
       );
     } on DioException catch (e) {
       throw e.error is ApiException
@@ -102,17 +127,27 @@ class InKindService {
     }
   }
 
+  /// Cancel / delete a donation (donor)
+  /// Only works if status is 'available' — backend rejects 'claimed'.
+  Future<void> deleteDonation(int donationId) async {
+    try {
+      await _api.dio.delete('/in-kind/my/$donationId');
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to cancel donation');
+    }
+  }
+
   /// Create a new in-kind donation.
-  /// imageUrl must already be a Cloudinary URL — upload to Cloudinary first,
-  /// then pass the URL here as plain JSON.
   Future<InKindDonation> createDonation({
     required String title,
     String? description,
-    required String imageUrl, // Cloudinary URL
+    required String imageUrl,
     required String location,
     double? latitude,
     double? longitude,
-    String? expiresAt, // ISO-8601 string or null
+    String? expiresAt,
   }) async {
     try {
       final res = await _api.dio.post('/in-kind', data: {

@@ -19,7 +19,8 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
   String? _error;
   String _filter = 'APPROVED';
   final _api = ApiClient();
-  final _currency = NumberFormat.currency(locale: 'en_PK', symbol: 'PKR ', decimalDigits: 0);
+  final _currency =
+      NumberFormat.currency(locale: 'en_PK', symbol: 'PKR ', decimalDigits: 0);
 
   @override
   void initState() {
@@ -28,27 +29,41 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final results = await Future.wait([
-        _api.dio.get('/ngos/aid-requests', queryParameters: {'status': _filter}),
+        _api.dio
+            .get('/ngos/aid-requests', queryParameters: {'status': _filter}),
         _api.dio.get('/ngos/volunteers'),
       ]);
       if (mounted) {
         setState(() {
-          _requests = SafeDataHandler.extractList(results[0].data); // ApiClient unwraps
+          _requests =
+              SafeDataHandler.extractList(results[0].data); // ApiClient unwraps
           _volunteers = SafeDataHandler.extractList(results[1].data);
           _loading = false;
         });
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() { _error = e.message; _loading = false; });
+      if (mounted)
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
     } catch (e) {
-      if (mounted) setState(() { _error = 'Failed to load requests'; _loading = false; });
+      if (mounted)
+        setState(() {
+          _error = 'Failed to load requests';
+          _loading = false;
+        });
     }
   }
 
-  Future<void> _assignVolunteer(int requestId, int volunteerId, String volunteerName) async {
+  Future<void> _assignVolunteer(
+      int requestId, int volunteerId, String volunteerName) async {
     try {
       await _api.dio.patch('/ngos/aid-requests/$requestId', data: {
         'status': 'ASSIGNED',
@@ -69,7 +84,8 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
 
   Future<void> _updateStatus(int requestId, String newStatus) async {
     try {
-      await _api.dio.patch('/ngos/aid-requests/$requestId', data: {'status': newStatus});
+      await _api.dio
+          .patch('/ngos/aid-requests/$requestId', data: {'status': newStatus});
       if (!mounted || !context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -90,21 +106,31 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
 
   Color _urgencyColor(String urgency) {
     switch (urgency) {
-      case 'CRITICAL': return Colors.red;
-      case 'HIGH': return Colors.deepOrange;
-      case 'MEDIUM': return Colors.amber[700]!;
-      default: return Colors.green;
+      case 'CRITICAL':
+        return Colors.red;
+      case 'HIGH':
+        return Colors.deepOrange;
+      case 'MEDIUM':
+        return Colors.amber[700]!;
+      default:
+        return Colors.green;
     }
   }
 
   Color _statusColor(String status) {
     switch (status) {
-      case 'APPROVED': return Colors.blue;
-      case 'ASSIGNED': return Colors.teal;
-      case 'DELIVERED': return Colors.purple;
-      case 'FULFILLED': return Colors.green;
-      case 'REJECTED': return Colors.red;
-      default: return Colors.grey;
+      case 'APPROVED':
+        return Colors.blue;
+      case 'ASSIGNED':
+        return Colors.teal;
+      case 'DELIVERED':
+        return Colors.purple;
+      case 'FULFILLED':
+        return Colors.green;
+      case 'REJECTED':
+        return Colors.red;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -120,16 +146,20 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Row(
-            children: ['APPROVED', 'ASSIGNED', 'DELIVERED', 'FULFILLED', 'REJECTED'].map((f) =>
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(f),
-                  selected: _filter == f,
-                  onSelected: (_) { setState(() => _filter = f); _loadData(); },
-                ),
-              )
-            ).toList(),
+            children:
+                ['APPROVED', 'ASSIGNED', 'DELIVERED', 'FULFILLED', 'REJECTED']
+                    .map((f) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(f),
+                            selected: _filter == f,
+                            onSelected: (_) {
+                              setState(() => _filter = f);
+                              _loadData();
+                            },
+                          ),
+                        ))
+                    .toList(),
           ),
         ),
         Expanded(
@@ -144,7 +174,7 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
 
   Widget _buildBody(ColorScheme cs, TextTheme tt) {
     if (_loading) return _buildShimmer();
-    if (_error!= null) return ErrorState(message: _error!, onRetry: _loadData);
+    if (_error != null) return ErrorState(message: _error!, onRetry: _loadData);
     if (_requests.isEmpty) return _buildEmptyState(cs, tt);
     return _buildRequestList(cs, tt);
   }
@@ -173,8 +203,8 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
       icon: Icons.assignment_outlined,
       title: 'No $_filter requests',
       subtitle: _filter == 'APPROVED'
-      ? 'Approve beneficiary requests to assign volunteers'
-        : 'Requests will appear here',
+          ? 'Approve beneficiary requests to assign volunteers'
+          : 'Requests will appear here',
     );
   }
 
@@ -186,8 +216,10 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
         itemCount: _requests.length,
         itemBuilder: (context, i) {
           final r = _requests[i];
-          final items = SafeDataHandler.extractList(r['items_needed']).join(', ');
-          final displayItems = items.isNotEmpty ? items : (r['category'] ?? 'Aid');
+          final items =
+              SafeDataHandler.extractList(r['items_needed']).join(', ');
+          final displayItems =
+              items.isNotEmpty ? items : (r['category'] ?? 'Aid');
           final urgencyColor = _urgencyColor(r['urgency']);
           final statusColor = _statusColor(r['status']);
 
@@ -215,8 +247,9 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
                     ),
                   ),
                   title: Text(
-                    r['beneficiary_name']?? 'Unknown',
-                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    r['beneficiary_name'] ?? 'Unknown',
+                    style:
+                        tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,13 +261,15 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        r['campaign_title']?? 'General Request',
-                        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                        r['campaign_title'] ?? 'General Request',
+                        style:
+                            tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                     ],
                   ),
                   trailing: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: statusColor.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(6),
@@ -257,38 +292,46 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
                           const SizedBox(height: 16),
 
                           // Details
-                          _detailRow(Icons.inventory_2_outlined, 'Items Needed', items),
+                          _detailRow(Icons.inventory_2_outlined, 'Items Needed',
+                              items),
                           const SizedBox(height: 12),
-                          _detailRow(Icons.phone_outlined, 'Phone', r['beneficiary_phone']?? 'N/A'),
+                          _detailRow(Icons.phone_outlined, 'Phone',
+                              r['beneficiary_phone'] ?? 'N/A'),
                           const SizedBox(height: 12),
-                          _detailRow(Icons.location_on_outlined, 'Location', r['location']?? 'Unknown'),
+                          _detailRow(Icons.location_on_outlined, 'Location',
+                              r['location'] ?? 'Unknown'),
                           const SizedBox(height: 12),
-                          _detailRow(Icons.notes_outlined, 'Description', r['description']?? 'No description'),
+                          _detailRow(Icons.notes_outlined, 'Description',
+                              r['description'] ?? 'No description'),
                           const SizedBox(height: 16),
 
                           // Assigned Volunteer
-                          if (r['volunteer_name']!= null)...[
+                          if (r['volunteer_name'] != null) ...[
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.green.withOpacity(0.1),
+                                color: Colors.green.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.green.withOpacity(0.3)),
+                                border: Border.all(
+                                    color: Colors.green.withValues(alpha: 0.3)),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.person_outline, color: Colors.green[700], size: 20),
+                                  Icon(Icons.person_outline,
+                                      color: Colors.green[700], size: 20),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           'Assigned to',
-                                          style: tt.labelSmall?.copyWith(color: Colors.green[700]),
+                                          style: tt.labelSmall?.copyWith(
+                                              color: Colors.green[700]),
                                         ),
                                         Text(
-                                          '${r['volunteer_name']} • ${r['volunteer_phone']?? 'N/A'}',
+                                          '${r['volunteer_name']} • ${r['volunteer_phone'] ?? 'N/A'}',
                                           style: tt.bodyMedium?.copyWith(
                                             color: Colors.green[700],
                                             fontWeight: FontWeight.w600,
@@ -304,52 +347,61 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
                           ],
 
                           // Actions
-                          if (_filter == 'APPROVED')...[
+                          if (_filter == 'APPROVED') ...[
                             Text(
                               'Assign Volunteer',
-                              style: tt.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                              style: tt.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 12),
                             if (_volunteers.isEmpty)
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Colors.orange.withOpacity(0.1),
+                                  color: Colors.orange.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.info_outline, color: Colors.orange[700], size: 20),
+                                    Icon(Icons.info_outline,
+                                        color: Colors.orange[700], size: 20),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
                                         'No approved volunteers available',
-                                        style: tt.bodySmall?.copyWith(color: Colors.orange[700]),
+                                        style: tt.bodySmall?.copyWith(
+                                            color: Colors.orange[700]),
                                       ),
                                     ),
                                   ],
                                 ),
                               )
                             else
-                           ..._volunteers.map((v) => Card(
+                              ..._volunteers.map((v) => Card(
                                     margin: const EdgeInsets.only(bottom: 8),
                                     elevation: 0,
-                                    color: cs.surfaceVariant,
+                                    color: cs.surfaceContainerHighest,
                                     child: ListTile(
                                       dense: true,
                                       leading: CircleAvatar(
                                         backgroundColor: cs.primaryContainer,
                                         child: Text(
-                                          v['name']?[0].toUpperCase()?? 'V',
-                                          style: TextStyle(color: cs.onPrimaryContainer),
+                                          v['name']?[0].toUpperCase() ?? 'V',
+                                          style: TextStyle(
+                                              color: cs.onPrimaryContainer),
                                         ),
                                       ),
-                                      title: Text(v['name']?? 'Unknown', style: tt.bodyMedium),
-                                      subtitle: Text(v['phone']?? '', style: tt.bodySmall),
+                                      title: Text(v['name'] ?? 'Unknown',
+                                          style: tt.bodyMedium),
+                                      subtitle: Text(v['phone'] ?? '',
+                                          style: tt.bodySmall),
                                       trailing: FilledButton(
-                                        onPressed: () => _assignVolunteer(r['id'], v['id'], v['name']),
+                                        onPressed: () => _assignVolunteer(
+                                            r['id'], v['id'], v['name']),
                                         style: FilledButton.styleFrom(
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                          shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(8)),
                                         ),
                                         child: const Text('Assign'),
                                       ),
@@ -357,30 +409,34 @@ class _NgoAidRequestsScreenState extends State<NgoAidRequestsScreen> {
                                   )),
                           ],
 
-                          if (_filter == 'ASSIGNED')...[
+                          if (_filter == 'ASSIGNED') ...[
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
-                                onPressed: () => _updateStatus(r['id'], 'DELIVERED'),
+                                onPressed: () =>
+                                    _updateStatus(r['id'], 'DELIVERED'),
                                 icon: const Icon(Icons.local_shipping_outlined),
                                 label: const Text('Mark as Delivered'),
                                 style: FilledButton.styleFrom(
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
                                 ),
                               ),
                             ),
                           ],
 
-                          if (_filter == 'DELIVERED')...[
+                          if (_filter == 'DELIVERED') ...[
                             SizedBox(
                               width: double.infinity,
                               child: FilledButton.icon(
-                                onPressed: () => _updateStatus(r['id'], 'FULFILLED'),
+                                onPressed: () =>
+                                    _updateStatus(r['id'], 'FULFILLED'),
                                 icon: const Icon(Icons.check_circle_outline),
                                 label: const Text('Mark as Fulfilled'),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: Colors.green,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
                                 ),
                               ),
                             ),

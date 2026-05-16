@@ -41,17 +41,28 @@ class _NgoDashboardState extends State<NgoDashboard> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _checkNgoStatus() async {
+    try {
+      final res = await _api.dio.get('/ngos/me');
+      if (mounted) {
+        setState(() {
+          _ngoProfile = SafeDataHandler.extractMap(res.data);
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // No profile = go to onboarding
-    if (_ngoProfile == null) {
-      return const NgoOnboardScreen();
-    }
-
-    final status = _ngoProfile!['status'];
+    final status = _ngoProfile['status'];
 
     // PENDING = show waiting screen
     if (status == 'PENDING') {
@@ -78,7 +89,7 @@ class _NgoDashboardState extends State<NgoDashboard> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.hourglass_top, size: 80, color: Colors.orange),
+              const Icon(Icons.hourglass_top, size: 80, color: Colors.orange),
               const SizedBox(height: 24),
               Text(
                 'Verification Pending',
@@ -94,11 +105,11 @@ class _NgoDashboardState extends State<NgoDashboard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: cs.surfaceVariant,
+                  color: cs.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  _ngoProfile!['org_name']?? '',
+                  _ngoProfile['org_name'] ?? '',
                   style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -125,7 +136,7 @@ class _NgoDashboardState extends State<NgoDashboard> {
 
   Widget _buildRejectedScreen() {
     final tt = Theme.of(context).textTheme;
-    final reason = _ngoProfile!['rejection_reason'];
+    final reason = _ngoProfile['rejection_reason'];
     return Scaffold(
       appBar: AppBar(title: const Text('NGO Dashboard')),
       body: Center(
@@ -134,14 +145,14 @@ class _NgoDashboardState extends State<NgoDashboard> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.cancel, size: 80, color: Colors.red),
+              const Icon(Icons.cancel, size: 80, color: Colors.red),
               const SizedBox(height: 24),
               Text(
                 'Verification Rejected',
                 style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              if (reason!= null)...[
+              if (reason != null) ...[
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -180,7 +191,7 @@ class _NgoDashboardState extends State<NgoDashboard> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_ngoProfile!['org_name']?? 'NGO Dashboard'),
+        title: Text(_ngoProfile['org_name'] ?? 'NGO Dashboard'),
         scrolledUnderElevation: 0,
         actions: [
           // ADDED: Bank Details button

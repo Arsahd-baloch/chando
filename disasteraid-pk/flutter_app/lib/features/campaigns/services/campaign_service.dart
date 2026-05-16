@@ -6,15 +6,23 @@ import '../models/campaign.dart';
 class CampaignService {
   final _api = ApiClient();
 
-  Future<List<Campaign>> getAllCampaigns({String? category}) async {
+  // ─── Campaigns ──────────────────────────────────────────────────────────────
+
+  Future<List<Campaign>> getAllCampaigns(
+      {String? category, String? campaignType}) async {
     try {
       final res = await _api.dio.get('/campaigns', queryParameters: {
         if (category != null) 'category': category,
+        if (campaignType != null) 'campaign_type': campaignType,
       });
       final rows = SafeDataHandler.extractList(res.data);
-      return rows.map((e) => Campaign.fromJson(SafeDataHandler.extractMap(e))).toList();
+      return rows
+          .map((e) => Campaign.fromJson(SafeDataHandler.extractMap(e)))
+          .toList();
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Failed to load campaigns');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to load campaigns');
     }
   }
 
@@ -22,9 +30,13 @@ class CampaignService {
     try {
       final res = await _api.dio.get('/campaigns/my');
       final rows = SafeDataHandler.extractList(res.data);
-      return rows.map((e) => Campaign.fromJson(SafeDataHandler.extractMap(e))).toList();
+      return rows
+          .map((e) => Campaign.fromJson(SafeDataHandler.extractMap(e)))
+          .toList();
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Failed to load your campaigns');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to load your campaigns');
     }
   }
 
@@ -33,7 +45,9 @@ class CampaignService {
       final res = await _api.dio.post('/campaigns', data: formData);
       return Campaign.fromJson(SafeDataHandler.extractMap(res.data));
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Failed to create campaign');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to create campaign');
     }
   }
 
@@ -42,7 +56,9 @@ class CampaignService {
       final res = await _api.dio.get('/campaigns/$id');
       return Campaign.fromJson(SafeDataHandler.extractMap(res.data));
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Campaign not found');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Campaign not found');
     }
   }
 
@@ -51,7 +67,9 @@ class CampaignService {
       final res = await _api.dio.put('/campaigns/$id', data: formData);
       return Campaign.fromJson(SafeDataHandler.extractMap(res.data));
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Failed to update campaign');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to update campaign');
     }
   }
 
@@ -59,7 +77,92 @@ class CampaignService {
     try {
       await _api.dio.patch('/campaigns/$id/status', data: {'status': status});
     } on DioException catch (e) {
-      throw e.error is ApiException ? e.error as ApiException : ApiException('Failed to update status');
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to update status');
+    }
+  }
+
+  Future<void> deleteCampaign(int id) async {
+    try {
+      await _api.dio.delete('/campaigns/$id');
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to delete campaign');
+    }
+  }
+
+  // ─── Goods Donations ────────────────────────────────────────────────────────
+
+  /// Donor submits a goods donation for a campaign
+  Future<CampaignGoodsDonation> submitGoodsDonation({
+    required int campaignId,
+    required FormData formData,
+  }) async {
+    try {
+      final res = await _api.dio.post(
+        '/campaigns/$campaignId/goods-donate',
+        data: formData,
+      );
+      return CampaignGoodsDonation.fromJson(
+          SafeDataHandler.extractMap(res.data));
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to submit goods donation');
+    }
+  }
+
+  /// NGO fetches all goods donations for their campaign
+  Future<List<CampaignGoodsDonation>> getGoodsDonations(int campaignId) async {
+    try {
+      final res = await _api.dio.get('/campaigns/$campaignId/goods-donations');
+      final rows = SafeDataHandler.extractList(res.data);
+      return rows
+          .map((e) =>
+              CampaignGoodsDonation.fromJson(SafeDataHandler.extractMap(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to load goods donations');
+    }
+  }
+
+  /// NGO marks a goods donation as received or rejected
+  Future<void> updateGoodsDonationStatus({
+    required int campaignId,
+    required int donationId,
+    required String status, // 'received' | 'rejected'
+  }) async {
+    try {
+      await _api.dio.patch(
+        '/campaigns/$campaignId/goods-donations/$donationId',
+        data: {'status': status},
+      );
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to update donation status');
+    }
+  }
+
+  /// Donor checks their own goods donations for a campaign
+  Future<List<CampaignGoodsDonation>> getMyGoodsDonations(
+      int campaignId) async {
+    try {
+      final res =
+          await _api.dio.get('/campaigns/$campaignId/goods-donations/my');
+      final rows = SafeDataHandler.extractList(res.data);
+      return rows
+          .map((e) =>
+              CampaignGoodsDonation.fromJson(SafeDataHandler.extractMap(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw e.error is ApiException
+          ? e.error as ApiException
+          : ApiException('Failed to load your donations');
     }
   }
 }

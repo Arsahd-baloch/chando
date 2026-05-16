@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/auth/auth_provider.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_state.dart';
 import '../models/in_kind_donation.dart';
 import '../services/in_kind_service.dart';
 
-/// Entry point — shows the donor's list of posted donations.
-/// Tapping one opens [_RequestsForDonationScreen].
 class InKindRequestsScreen extends StatefulWidget {
   const InKindRequestsScreen({super.key});
 
@@ -41,19 +41,63 @@ class _InKindRequestsScreenState extends State<InKindRequestsScreen> {
         });
       }
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _error = e.message;
           _loading = false;
         });
-      }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _error = ApiClient.messageFromError(e, 'Failed to load donations');
           _loading = false;
         });
-      }
+    }
+  }
+
+  Future<void> _cancelDonation(InKindDonation donation) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Donation?'),
+        content: Text(
+          'This will permanently delete "${donation.title}" and notify any pending requesters.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep It'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Cancel Donation'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    try {
+      await _service.deleteDonation(donation.id);
+      if (!mounted) return;
+      setState(() => _donations.removeWhere((d) => d.id == donation.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Donation cancelled successfully'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              ApiClient.messageFromError(e, 'Failed to cancel donation'))));
     }
   }
 
@@ -70,9 +114,6 @@ class _InKindRequestsScreenState extends State<InKindRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Donations'),
@@ -84,14 +125,14 @@ class _InKindRequestsScreenState extends State<InKindRequestsScreen> {
           onRefresh: _load,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: _buildBody(cs, tt),
+            child: _buildBody(),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildBody(ColorScheme cs, TextTheme tt) {
+  Widget _buildBody() {
     if (_loading) return _buildShimmer();
     if (_error != null) return ErrorState(message: _error!, onRetry: _load);
     if (_donations.isEmpty) {
@@ -117,9 +158,9 @@ class _InKindRequestsScreenState extends State<InKindRequestsScreen> {
                 builder: (_) => _RequestsForDonationScreen(donation: d),
               ),
             );
-            // Refresh counts after returning
             _load();
           },
+          onCancel: d.status == 'available' ? () => _cancelDonation(d) : null,
         );
       },
     );
@@ -149,11 +190,13 @@ class _DonationSummaryCard extends StatelessWidget {
   final InKindDonation donation;
   final Color statusColor;
   final VoidCallback onTap;
+  final VoidCallback? onCancel;
 
   const _DonationSummaryCard({
     required this.donation,
     required this.statusColor,
     required this.onTap,
+    this.onCancel,
   });
 
   @override
@@ -173,90 +216,122 @@ class _DonationSummaryCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Thumbnail
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: donation.imageUrl != null
-                      ? Image.network(donation.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                                color: cs.surfaceVariant,
-                                child: Icon(Icons.inventory_2_outlined,
-                                    color: cs.onSurfaceVariant),
-                              ))
-                      : Container(
-                          color: cs.surfaceVariant,
-                          child: Icon(Icons.inventory_2_outlined,
-                              color: cs.onSurfaceVariant),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
-
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      donation.title,
-                      style:
-                          tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  // Thumbnail
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: donation.imageUrl != null
+                          ? Image.network(donation.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                    color: cs.surfaceVariant,
+                                    child: Icon(Icons.inventory_2_outlined,
+                                        color: cs.onSurfaceVariant),
+                                  ))
+                          : Container(
+                              color: cs.surfaceVariant,
+                              child: Icon(Icons.inventory_2_outlined,
+                                  color: cs.onSurfaceVariant),
+                            ),
                     ),
-                    const SizedBox(height: 4),
-                    Row(
+                  ),
+                  const SizedBox(width: 14),
+
+                  // Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
                         Text(
-                          donation.status[0].toUpperCase() +
-                              donation.status.substring(1),
-                          style: tt.labelSmall?.copyWith(
-                              color: statusColor, fontWeight: FontWeight.w600),
+                          donation.title,
+                          style: tt.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: statusColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              donation.status[0].toUpperCase() +
+                                  donation.status.substring(1),
+                              style: tt.labelSmall?.copyWith(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        if (donation.status == 'available')
+                          Text(
+                            donation.pendingRequests == 0
+                                ? 'No requests yet'
+                                : '${donation.pendingRequests} pending request${donation.pendingRequests == 1 ? '' : 's'}',
+                            style: tt.bodySmall?.copyWith(
+                              color: donation.pendingRequests > 0
+                                  ? Colors.orange[800]
+                                  : cs.onSurfaceVariant,
+                              fontWeight: donation.pendingRequests > 0
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                          )
+                        else if (donation.status == 'claimed' &&
+                            donation.claimedByName != null)
+                          Text(
+                            'Claimed by ${donation.claimedByName}',
+                            style:
+                                tt.bodySmall?.copyWith(color: Colors.blue[700]),
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    if (donation.status == 'available')
-                      Text(
-                        donation.pendingRequests == 0
-                            ? 'No requests yet'
-                            : '${donation.pendingRequests} pending request${donation.pendingRequests == 1 ? '' : 's'}',
-                        style: tt.bodySmall?.copyWith(
-                          color: donation.pendingRequests > 0
-                              ? Colors.orange[800]
-                              : cs.onSurfaceVariant,
-                          fontWeight: donation.pendingRequests > 0
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      )
-                    else if (donation.status == 'claimed' &&
-                        donation.claimedByName != null)
-                      Text(
-                        'Claimed by ${donation.claimedByName}',
-                        style: tt.bodySmall?.copyWith(color: Colors.blue[700]),
-                      ),
-                  ],
-                ),
+                  ),
+
+                  Icon(Icons.arrow_forward_ios,
+                      size: 16, color: cs.onSurfaceVariant),
+                ],
               ),
 
-              Icon(Icons.arrow_forward_ios,
-                  size: 16, color: cs.onSurfaceVariant),
+              // ── Cancel button — only for available donations ─────────────
+              if (onCancel != null) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: onCancel,
+                    icon: const Icon(Icons.cancel_outlined,
+                        size: 16, color: Colors.red),
+                    label: const Text(
+                      'Cancel Donation',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Colors.red),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -298,65 +373,284 @@ class _RequestsForDonationScreenState
     });
     try {
       final data = await _service.getRequestsForDonation(widget.donation.id);
-      if (mounted) {
+      if (mounted)
         setState(() {
           _requests = data;
           _loading = false;
         });
-      }
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _error = e.message;
           _loading = false;
         });
-      }
     } catch (e) {
-      if (mounted) {
+      if (mounted)
         setState(() {
           _error = ApiClient.messageFromError(e, 'Failed to load requests');
           _loading = false;
         });
-      }
     }
   }
 
   Future<void> _approve(InKindRequest request) async {
+    final user = context.read<AuthProvider>().user;
+    final userPhone = user?['phone']?.toString();
+    final userEmail = user?['email']?.toString();
+
+    bool sharePhone = true;
+    bool shareEmail = true;
+
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Approve Request?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            RichText(
-              text: TextSpan(
-                style: Theme.of(context).textTheme.bodyMedium,
-                children: [
-                  const TextSpan(text: 'You are approving '),
-                  TextSpan(
-                    text: request.beneficiaryName,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header ─────────────────────────────────────────────
+                Text(
+                  'Approve Request',
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                const SizedBox(height: 8),
+                RichText(
+                  text: TextSpan(
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                    children: [
+                      const TextSpan(text: 'Approving '),
+                      TextSpan(
+                        text: request.beneficiaryName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const TextSpan(text: '\'s request.'),
+                    ],
                   ),
-                  const TextSpan(
-                      text:
-                          '\'s request.\n\nAll other pending requests will be automatically rejected.\n\nYour contact details will be shared with the approved beneficiary.'),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+
+                // ── What beneficiary shared ─────────────────────────────
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .surfaceVariant
+                        .withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Beneficiary shared:',
+                        style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      if (request.beneficiarySharedPhone != null)
+                        Row(children: [
+                          const Icon(Icons.phone_outlined, size: 14),
+                          const SizedBox(width: 6),
+                          Text(request.beneficiarySharedPhone!,
+                              style: Theme.of(ctx).textTheme.bodySmall),
+                        ]),
+                      if (request.beneficiarySharedEmail != null) ...[
+                        const SizedBox(height: 4),
+                        Row(children: [
+                          const Icon(Icons.email_outlined, size: 14),
+                          const SizedBox(width: 6),
+                          Text(request.beneficiarySharedEmail!,
+                              style: Theme.of(ctx).textTheme.bodySmall),
+                        ]),
+                      ],
+                      if (request.beneficiarySharedPhone == null &&
+                          request.beneficiarySharedEmail == null)
+                        Text(
+                          'No contact shared',
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                                color:
+                                    Theme.of(ctx).colorScheme.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
+                              ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // ── Donor share section ─────────────────────────────────
+                Text(
+                  'Share your contact with them',
+                  style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Your name is always shared.',
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 8),
+
+                // Phone checkbox
+                InkWell(
+                  onTap: userPhone != null
+                      ? () => setDialogState(
+                            () => sharePhone = !sharePhone,
+                          )
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: sharePhone,
+                          onChanged: userPhone != null
+                              ? (v) => setDialogState(
+                                    () => sharePhone = v ?? true,
+                                  )
+                              : null,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Share my phone'),
+                              Text(
+                                userPhone ?? 'No phone number on your profile',
+                                style: Theme.of(ctx)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: userPhone != null
+                                          ? Theme.of(ctx).colorScheme.primary
+                                          : Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Email checkbox
+                InkWell(
+                  onTap: userEmail != null
+                      ? () => setDialogState(
+                            () => shareEmail = !shareEmail,
+                          )
+                      : null,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          value: shareEmail,
+                          onChanged: userEmail != null
+                              ? (v) => setDialogState(
+                                    () => shareEmail = v ?? true,
+                                  )
+                              : null,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Share my email'),
+                              Text(
+                                userEmail ?? 'No email on your profile',
+                                style: Theme.of(ctx)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: userEmail != null
+                                          ? Theme.of(ctx).colorScheme.primary
+                                          : Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // ── Warning ─────────────────────────────────────────────
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_outlined,
+                          size: 16, color: Colors.orange),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'All other pending requests will be rejected.',
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                                color: Colors.orange[800],
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // ── Actions ─────────────────────────────────────────────
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        style: FilledButton.styleFrom(
+                            backgroundColor: Colors.green),
+                        child: const Text('Approve'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Approve'),
-          ),
-        ],
       ),
     );
 
@@ -367,27 +661,27 @@ class _RequestsForDonationScreenState
       await _service.approveRequest(
         donationId: widget.donation.id,
         requestId: request.id,
+        shareEmail: shareEmail,
+        sharePhone: sharePhone,
+        donorEmail: shareEmail ? userEmail : null,
+        donorPhone: sharePhone ? userPhone : null,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                '${request.beneficiaryName} approved & notified with your contact details'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _load();
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${request.beneficiaryName} approved & notified'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      await _load();
     } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(ApiClient.messageFromError(e, 'Failed to approve'))));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(ApiClient.messageFromError(e, 'Failed to approve'))));
     } finally {
       if (mounted) setState(() => _approving = false);
     }
@@ -406,7 +700,6 @@ class _RequestsForDonationScreenState
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final isClaimed = widget.donation.isClaimed;
 
@@ -419,7 +712,6 @@ class _RequestsForDonationScreenState
         top: false,
         child: Column(
           children: [
-            // ── Donation status banner ───────────────────────────────────
             if (isClaimed)
               Container(
                 width: double.infinity,
@@ -442,8 +734,6 @@ class _RequestsForDonationScreenState
                   ],
                 ),
               ),
-
-            // ── Body ─────────────────────────────────────────────────────
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _load,
@@ -529,7 +819,7 @@ class _RequestCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
           color: request.isApproved
-              ? Colors.green.withOpacity(0.4)
+              ? Colors.green.withValues(alpha: 0.4)
               : cs.outlineVariant,
           width: request.isApproved ? 1.5 : 1,
         ),
@@ -543,7 +833,7 @@ class _RequestCard extends StatelessWidget {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: statusColor.withOpacity(0.15),
+                  backgroundColor: statusColor.withValues(alpha: 0.15),
                   child: Text(
                     request.beneficiaryName.isNotEmpty
                         ? request.beneficiaryName[0].toUpperCase()
@@ -562,25 +852,17 @@ class _RequestCard extends StatelessWidget {
                         style: tt.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                      if (request.beneficiaryLocation != null)
-                        Text(
-                          request.beneficiaryLocation!,
-                          style: tt.bodySmall
-                              ?.copyWith(color: cs.onSurfaceVariant),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                     ],
                   ),
                 ),
-                // Status badge
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.12),
+                    color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: statusColor.withOpacity(0.4)),
+                    border:
+                        Border.all(color: statusColor.withValues(alpha: 0.4)),
                   ),
                   child: Text(
                     request.status[0].toUpperCase() +
@@ -599,7 +881,7 @@ class _RequestCard extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: cs.surfaceVariant.withOpacity(0.5),
+                  color: cs.surfaceContainerHighest.withValues(alpha: .5),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -609,20 +891,33 @@ class _RequestCard extends StatelessWidget {
               ),
             ],
 
-            // ── Contact info (only after approval) ───────────────────────
-            if (request.isApproved) ...[
-              const SizedBox(height: 12),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
-              if (request.beneficiaryEmail != null)
-                _contactRow(
-                    context, Icons.email_outlined, request.beneficiaryEmail!),
-              if (request.beneficiaryPhone != null) ...[
-                const SizedBox(height: 6),
-                _contactRow(
-                    context, Icons.phone_outlined, request.beneficiaryPhone!),
+            // ── Shared contact (always visible to donor) ─────────────────
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            if (request.beneficiarySharedPhone != null ||
+                request.beneficiarySharedEmail != null) ...[
+              Text(
+                'Beneficiary shared:',
+                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 6),
+              if (request.beneficiarySharedPhone != null)
+                _contactRow(context, Icons.phone_outlined,
+                    request.beneficiarySharedPhone!),
+              if (request.beneficiarySharedEmail != null) ...[
+                const SizedBox(height: 4),
+                _contactRow(context, Icons.email_outlined,
+                    request.beneficiarySharedEmail!),
               ],
-            ],
+            ] else
+              Text(
+                'Contact not shared',
+                style: tt.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
 
             // ── Approve button ────────────────────────────────────────────
             if (onApprove != null) ...[

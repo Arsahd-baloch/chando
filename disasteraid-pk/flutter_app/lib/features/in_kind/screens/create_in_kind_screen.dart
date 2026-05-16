@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
 import '../../../core/api/api_client.dart';
 import '../services/in_kind_service.dart';
+import 'package:geolocator/geolocator.dart';
 
 class CreateInKindScreen extends StatefulWidget {
   const CreateInKindScreen({super.key});
@@ -26,6 +27,10 @@ class _CreateInKindScreenState extends State<CreateInKindScreen> {
   String? _cloudinaryUrl;
 
   DateTime? _expiresAt;
+
+  double? _latitude;
+  double? _longitude;
+  bool _locating = false;
 
   final _picker = ImagePicker();
   final _service = InKindService();
@@ -97,6 +102,57 @@ class _CreateInKindScreenState extends State<CreateInKindScreen> {
     }
   }
 
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    try {
+      // Check permission
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          _showError('Location permission denied');
+          return;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        _showError('Enable location permission in device settings');
+        return;
+      }
+
+      // Get position
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
+
+      // Reverse geocode via OpenStreetMap (free, no API key)
+      final response = await Dio().get(
+        'https://nominatim.openstreetmap.org/reverse',
+        queryParameters: {
+          'lat': position.latitude,
+          'lon': position.longitude,
+          'format': 'json',
+        },
+        options: Options(headers: {'Accept-Language': 'en'}),
+      );
+
+      final address = response.data['display_name'] as String? ?? '';
+
+      if (mounted) {
+        setState(() {
+          _latitude = position.latitude;
+          _longitude = position.longitude;
+          _locationCtrl.text = address;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        _showError('Could not get location. Enter address manually.');
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   // ── Pick expiry date ──────────────────────────────────────────────────────
   Future<void> _pickExpiryDate() async {
     final date = await showDatePicker(
@@ -128,8 +184,8 @@ class _CreateInKindScreenState extends State<CreateInKindScreen> {
             _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
         imageUrl: _cloudinaryUrl!,
         location: _locationCtrl.text.trim(),
-        latitude: null,
-        longitude: null,
+        latitude: _latitude,
+        longitude: _longitude,
         expiresAt: _expiresAt?.toIso8601String(),
       );
 
@@ -231,15 +287,35 @@ class _CreateInKindScreenState extends State<CreateInKindScreen> {
             const SizedBox(height: 16),
 
             // ── Pickup Location (manual text) ─────────────────
+// ── Pickup Location ───────────────────────────────
             TextFormField(
               controller: _locationCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Pickup Location *',
                 hintText: 'e.g. House 12, Street 4, Lahore',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on_outlined),
-                helperText: 'Enter the address where item can be collected',
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.location_on_outlined),
+                helperText: 'Enter address or use current location',
+                suffixIcon: _locating
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        icon: Icon(
+                          Icons.my_location,
+                          color: _latitude != null
+                              ? Colors.green
+                              : Theme.of(context).colorScheme.primary,
+                        ),
+                        tooltip: 'Use current location',
+                        onPressed: _locating ? null : _useCurrentLocation,
+                      ),
               ),
               validator: (v) {
                 if (v == null || v.trim().length < 5) {
